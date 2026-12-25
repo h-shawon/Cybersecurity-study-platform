@@ -5,8 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { pathLogo, categoryKey, moduleNumber } from '../lib/visuals.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
-function statusOf(m, locked) {
-  if (locked) return <span className="tag lock">🔒 Locked</span>;
+function statusOf(m) {
   if (m.completed) return 'Completed';
   if (m.pct > 0) return <span className="tag ok">{m.pct}%</span>;
   return null;
@@ -58,9 +57,8 @@ export default function PathView() {
   const { path, modules } = data;
   const isCategory = path.kind === 'category';
   const logo = isCategory ? null : pathLogo(path.title);
-  const isLocked = (m) => !m.unlocked && !m.read && m.sectionsDone === 0;
   const started = modules.find((m) => m.pct > 0 && !m.completed);
-  const next = started || modules.find((m) => !m.completed && !isLocked(m));
+  const next = started || modules.find((m) => !m.completed);
   const hasProgress = modules.some((m) => m.completed || m.read || m.sectionsDone > 0);
 
   return (
@@ -105,9 +103,8 @@ export default function PathView() {
 
       <div className="module-list">
         {modules.map((m) => {
-          const locked = isLocked(m);
-          const inner = (
-            <>
+          return (
+            <Link key={m.slug} to={`/module/${m.slug}`} className={`module-row${m.completed ? ' completed' : ''}`}>
               <span className="module-number" aria-hidden="true">{m.completed ? '✓' : moduleNumber(m.order)}</span>
               <span className="module-name">
                 {m.title}
@@ -116,13 +113,8 @@ export default function PathView() {
                   <span>{((m.wordCount?.[lang] || 0) / 1000).toFixed(1)}k words</span>
                 </small>
               </span>
-              <span className={`status-tag${m.completed ? ' read' : ''}`}>{statusOf(m, locked)}</span>
-            </>
-          );
-          return locked ? (
-            <div key={m.slug} className="module-row locked" title="Finish the previous module to unlock">{inner}</div>
-          ) : (
-            <Link key={m.slug} to={`/module/${m.slug}`} className={`module-row${m.completed ? ' completed' : ''}`}>{inner}</Link>
+              <span className={`status-tag${m.completed ? ' read' : ''}`}>{statusOf(m)}</span>
+            </Link>
           );
         })}
       </div>
@@ -137,7 +129,6 @@ export default function PathView() {
         onCancel={() => setConfirmReset(false)}
         cleared={[
           `Progress in all ${path.moduleCount} modules`,
-          'Module unlock order',
         ]}
         kept={['Progress in other paths', 'Your notes', 'Bookmarks', 'Activity & streak']}
       >

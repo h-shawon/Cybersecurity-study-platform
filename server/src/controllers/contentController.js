@@ -49,12 +49,9 @@ export async function getPath(req, res) {
 
   const byBase = await progressByBaseForPath(req.user.id, path._id, modules.map((m) => m.baseSlug));
 
-  let prevRead = true; // first module is always unlocked
   const outModules = modules.map((m) => {
     const p = byBase.get(m.baseSlug);
     const summary = progressSummary(p, m);
-    const unlocked = prevRead;
-    prevRead = summary.read; // next unlocks once this one is fully read
     return {
       slug: m.slug,
       title: m.title,
@@ -62,7 +59,6 @@ export async function getPath(req, res) {
       course: m.course,
       wordCount: m.wordCount,
       sectionCount: m.sectionCount,
-      unlocked,
       ...summary,
     };
   });

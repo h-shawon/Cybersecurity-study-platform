@@ -117,7 +117,6 @@ label { color: var(--muted); font-size: .8rem; font-weight: 600; }
 }
 .tag.ok { color: var(--accent); border-color: var(--accent-dark-line); background: var(--accent-dark); }
 .tag.warn { color: var(--warn); border-color: transparent; background: var(--warn-bg); }
-.tag.lock { color: var(--soft); }
 .tag.violet { color: var(--violet); }
 .spin {
   display: inline-block; width: 18px; height: 18px; border: 2px solid var(--line);
@@ -322,7 +321,6 @@ a.stat:hover { border-color: var(--line-accent); text-decoration: none; }
   border: 1px solid var(--line-soft); border-radius: 8px; background: var(--row); color: var(--text);
 }
 a.module-row:hover { background: var(--panel-raised); border-color: var(--line-accent); text-decoration: none; }
-.module-row.locked { opacity: .55; cursor: not-allowed; }
 .module-row.completed .module-number { background: var(--accent); color: var(--accent-ink); }
 .module-number {
   width: 34px; height: 30px; flex: none; display: grid; place-items: center;
@@ -629,3 +627,7 @@ span[lang="bn"] { letter-spacing: 0; }
   [data-theme="light"] .hero-continue { max-width: none; }
 }
 @media (max-width: 360px) { .path-head-logo { display: none; } }
+
+/* ---------- Language switch: cross-fade from one language to the other ---------- */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: ease-in-out; }
