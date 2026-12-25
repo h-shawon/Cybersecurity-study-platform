@@ -4,8 +4,8 @@ dotenv.config();
 
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
-  port: parseInt(process.env.PORT || '5050', 10),
-  mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27018/cyberstudy_bangla',
+  port: parseInt(process.env.PORT || '5070', 10),
+  mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27019/cyberstudy_bilingual',
 
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'dev_access_secret_change_me',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'dev_refresh_secret_change_me',
@@ -18,7 +18,7 @@ const env = {
   // Learning paths as lists of category modules (written by tools/build_library.py).
   pathsFile: process.env.PATHS_FILE || '/data/paths.json',
 
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:8090',
+  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:8100',
 };
 
 export default env;

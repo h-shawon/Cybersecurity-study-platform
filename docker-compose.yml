@@ -1,17 +1,17 @@
-name: cyberstudy-bangla
+name: cyberstudy-bilingual
 
 services:
   mongo:
     image: mongo:7
-    container_name: cyberstudy-bangla-mongo
+    container_name: cyberstudy-bilingual-mongo
     restart: unless-stopped
     environment:
-      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-cyberstudy_bangla}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-cyberstudy_bilingual}
     ports:
       # Published on this PC only (MongoDB has no password).
-      - "127.0.0.1:${MONGO_PORT:-27018}:27017"
+      - "127.0.0.1:${MONGO_PORT:-27019}:27017"
     volumes:
-      - bangla_mongo_data:/data/db
+      - bilingual_mongo_data:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -20,7 +20,7 @@ services:
 
   api:
     build: ./server
-    container_name: cyberstudy-bangla-api
+    container_name: cyberstudy-bilingual-api
     restart: unless-stopped
     depends_on:
       mongo:
@@ -28,7 +28,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
-      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/cyberstudy_bangla}
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/cyberstudy_bilingual}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_change_me}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me}
       ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
@@ -36,9 +36,9 @@ services:
       MODULES_ROOT: ${MODULES_ROOT:-/data/modules}
       CONTENT_ROOT: ${CONTENT_ROOT:-/data/content}
       PATHS_FILE: /data/paths.json
-      CLIENT_ORIGIN: http://localhost:${CLIENT_PORT:-8090}
+      CLIENT_ORIGIN: http://localhost:${CLIENT_PORT:-8100}
     ports:
-      - "${API_PORT:-5050}:5000"
+      - "${API_PORT:-5070}:5000"
     volumes:
       # The library built by tools/build_library.py, mounted READ-ONLY (:ro).
       - "${HOST_MODULES_DIR:-./library/Modules}:/data/modules:ro"
@@ -51,13 +51,13 @@ services:
     build:
       context: ./client
       args:
-        VITE_API_BASE: ${VITE_API_BASE:-http://localhost:5050}
-    container_name: cyberstudy-bangla-client
+        VITE_API_BASE: ${VITE_API_BASE:-http://localhost:5070}
+    container_name: cyberstudy-bilingual-client
     restart: unless-stopped
     depends_on:
       - api
     ports:
-      - "${CLIENT_PORT:-8090}:80"
+      - "${CLIENT_PORT:-8100}:80"
 
 volumes:
-  bangla_mongo_data:
+  bilingual_mongo_data:

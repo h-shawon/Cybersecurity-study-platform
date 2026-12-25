@@ -2,7 +2,7 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 
-ARG VITE_API_BASE=http://localhost:5050
+ARG VITE_API_BASE=http://localhost:5070
 ENV VITE_API_BASE=$VITE_API_BASE
 
 COPY package.json package-lock.json ./
