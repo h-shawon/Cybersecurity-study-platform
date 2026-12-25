@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Build library/ from the original app (pictures) and the Bangla modules (text).
+"""Build the two-language library/ from the original app and the Bangla modules.
 
 Usage: python3 tools/build_library.py <original app folder> <Bangla modules folder>
+
+Each module folder gets module.en.md (English text), module.bn.md (Bangla text)
+and one images/ folder used by both languages.
 
 Only reads the two sources and only writes to library/ next to this script's folder.
 Safe to run again: unchanged files are left alone and stale files are removed.
@@ -32,7 +35,35 @@ ORIGINAL_NAME = 'Cybersecurity-study-platform'
 LINK = re.compile(r'(?:\.\./)+' + ORIGINAL_NAME + r'/[^\n]*?/images/')
 # A relative picture link in Markdown or HTML.
 IMAGE_REF = re.compile(r'''(?:\]\(\s*<?|\bsrc\s*=\s*["'])(?:\./)?(images/[^\s"'<>)]+)''')
+# Every picture address, wherever it points. Alt text may hold one level of [ ].
+PICTURE = re.compile(r'''!\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*<?([^)\s>]*)|<img\b[^>]*?\ssrc\s*=\s*["']([^"']*)''', re.I)
 MARKER = re.compile(r'^<!--\s*htb-academy-module:\s*([0-9]+)\s*-->')
+
+# Two English files have a broken closing code fence. Only the copy in library/
+# is repaired: the lines in `before` must be found exactly once.
+FENCE_FIXES = {
+    ('Offensive', 'Attacking Corporate Wi-Fi Networks'): (
+        ['Decrypted password: <REDACTED>', '``'],
+        ['Decrypted password: <REDACTED>', '```'],
+    ),
+    ('Offensive', 'Pivoting, Tunneling, and Port Forwarding'): (
+        ['C:\\Windows\\system32>', 'exec (OFFICEMANAGER) 1>', '', '', '# SOCKS5 Tunneling with Chisel'],
+        ['C:\\Windows\\system32>', 'exec (OFFICEMANAGER) 1>', '```', '', '', '# SOCKS5 Tunneling with Chisel'],
+    ),
+}
+
+# The only section whose Bangla anchor may equal the English anchor of another
+# section: (group, module, Bangla section, anchor, English section).
+ANCHOR_EXCEPTIONS = {('General', 'Introduction to PowerShell', 6, 'introduction-to-powershell', 0)}
+
+# Picture addresses that are already broken in the originals.
+KNOWN_MISSING = {
+    'Wi-Fi Penetration Testing Tools and Techniques': 5,
+    'Game Reversing & Modding': 2,
+    'Shells & Payloads': 1,
+}
+
+LANGS = ('en', 'bn')
 
 written = set()  # every file that belongs in library/
 
@@ -83,14 +114,20 @@ def copy_images(source_dir, dest_dir):
             put_copy(source, dest_dir / source.relative_to(source_dir))
 
 
-def count_h1(raw):
-    """Same rule as splitSections in server/src/utils/markdown.js."""
+def slugify(text):
+    """Same rule as slugify in server/src/utils/slug.js."""
+    s = re.sub('[\u0300-\u036f]', '', unicodedata.normalize('NFKD', text)).lower()
+    s = re.sub(r'[^a-z0-9]+', '-', s.replace('&', ' and ')).strip('-')
+    return s[:120] or 'section'
+
+
+def split_sections(raw):
+    """Same rule as splitSections in server/src/utils/markdown.js: (title, anchor)."""
     lines = raw.split('\n')
     if MARKER.match(lines[0]):
         lines.pop(0)
-    body = '\n'.join(lines).lstrip()
-    fence, count = None, 0
-    for line in body.split('\n'):
+    fence, titles, preamble = None, [], False
+    for line in '\n'.join(lines).lstrip().split('\n'):
         m = re.match(r'^\s*(```+|~~~+)', line)
         if m:
             marker = m.group(1)[0] * 3
@@ -99,8 +136,74 @@ def count_h1(raw):
             elif line.strip().startswith(fence):
                 fence = None
         if not fence and re.match(r'^#\s+\S', line):
-            count += 1
-    return count
+            titles.append(re.sub(r'^#\s+', '', line).strip())
+        elif not titles and line.strip():
+            preamble = True
+    seen, sections = set(), []
+    for title in titles or (['Overview'] if preamble else []):
+        base = anchor = slugify(title)
+        n = 2
+        while anchor in seen:
+            anchor = f'{base}-{n}'
+            n += 1
+        seen.add(anchor)
+        sections.append((title, anchor))
+    return sections
+
+
+def pairing_errors(group, name, english, bangla):
+    """The three rules that allow sections to be paired by position."""
+    en, bn = split_sections(english), split_sections(bangla)
+    where = f'{group}/{name}'
+    if len(en) != len(bn):
+        return [f'{where}: {len(en)} English sections, {len(bn)} Bangla sections']
+    norm = lambda t: re.sub(r'[^a-z0-9]', '', t.lower())
+    index = {anchor: i for i, (_, anchor) in enumerate(en)}
+    errors = []
+    for i, ((en_title, _), (bn_title, bn_anchor)) in enumerate(zip(en, bn)):
+        if not norm(bn_title).startswith(norm(en_title)):
+            errors.append(f'{where} section {i}: titles differ: "{en_title}" / "{bn_title}"')
+        other = index.get(bn_anchor, i)
+        if other != i and (group, name, i, bn_anchor, other) not in ANCHOR_EXCEPTIONS:
+            errors.append(f'{where} section {i}: Bangla anchor "{bn_anchor}" is English section {other}')
+    return errors
+
+
+def outside_code(text):
+    """The text without code blocks and code spans, where pictures are not shown."""
+    kept, fence = [], None
+    for line in text.split('\n'):
+        m = re.match(r'^\s*(```+|~~~+)', line)
+        if m:
+            marker = m.group(1)[0] * 3
+            if not fence:
+                fence = marker
+            elif line.strip().startswith(fence):
+                fence = None
+        elif not fence:
+            kept.append(re.sub(r'`[^`\n]*`', '', line))
+    return '\n'.join(kept)
+
+
+def broken_pictures(folder, text):
+    """Local picture addresses in one lesson that lead to no file in library/."""
+    broken = set()
+    for groups in PICTURE.findall(outside_code(text)):
+        ref = groups[0] or groups[1]
+        if not ref or re.match(r'(?:https?:|data:|//)', ref):
+            continue
+        rel = ref.split('#')[0].split('?')[0]
+        # An address starting with "/" is never served from the module folder.
+        if rel.startswith('/') or not any((folder / c).is_file() for c in (rel, unquote(rel))):
+            broken.add(ref)
+    return broken
+
+
+def fix_fence(text, key):
+    before, after = ('\n'.join([''] + lines + ['']) for lines in FENCE_FIXES[key])
+    if text.count(before) != 1:
+        fail(f'fence fix for "{key[1]}": the expected lines were found {text.count(before)} times')
+    return text.replace(before, after)
 
 
 def main():
@@ -132,8 +235,9 @@ def main():
 
     counts = {key: 0 for key in EXPECTED}
     links = 0
-    refs = []  # (module folder in library, original folder, picture link)
-    headings = []
+    refs = []  # (language, module folder in library, original folder, picture link)
+    pairing = []
+    sections = 0
     for group, f, source, dest, english in jobs:
         if not source.is_dir():
             fail(f'no original folder for {f}: {source}')
@@ -141,17 +245,22 @@ def main():
         text, n = LINK.subn('images/', text)
         links += n
         counts[group] += 1
-        put_bytes(dest / 'module.md', text.encode('utf-8'))
+        if not english.is_file():
+            fail(f'no English file: {english}')
+        english_bytes = english.read_bytes()
+        english_text = english_bytes.decode('utf-8')
+        if (group, source.name) in FENCE_FIXES:
+            english_text = fix_fence(english_text, (group, source.name))
+            english_bytes = english_text.encode('utf-8')
+        put_bytes(dest / 'module.en.md', english_bytes)
+        put_bytes(dest / 'module.bn.md', text.encode('utf-8'))
         copy_images(source, dest)
         if group in COURSES:
             put_copy(source / 'module.json', dest / 'module.json')
-        refs += [(dest, source, ref) for ref in IMAGE_REF.findall(text)]
-        if english.is_file():
-            ours, theirs = count_h1(text), count_h1(english.read_text(encoding='utf-8', errors='replace'))
-            if ours != theirs:
-                headings.append(f'{group}/{source.name}: {ours} level-1 headings, English has {theirs}')
-        else:
-            headings.append(f'{group}/{source.name}: English file not found, headings not compared')
+        refs += [('en', dest, source, ref) for ref in IMAGE_REF.findall(english_text)]
+        refs += [('bn', dest, source, ref) for ref in IMAGE_REF.findall(text)]
+        pairing += pairing_errors(group, source.name, english_text, text)
+        sections += len(split_sections(english_text))
 
     for course in COURSES:
         rel = Path(PATHS_PARENT) / f'OffSec {course}'
@@ -175,8 +284,8 @@ def main():
             found = owners.get(name, [])
             if len(found) != 1:
                 fail(f'path "{title}": "{name}" matches {len(found)} modules {found}')
-            if not (LIB / 'Modules' / found[0] / name / 'module.md') in written:
-                fail(f'path "{title}": no Bangla text for "{found[0]}/{name}"')
+            if any(LIB / 'Modules' / found[0] / name / f'module.{lang}.md' not in written for lang in LANGS):
+                fail(f'path "{title}": no text in both languages for "{found[0]}/{name}"')
             modules.append({'category': found[0], 'module': name})
         original_sizes[title] = len(folders)
         paths.append({'title': title, 'modules': modules})
@@ -192,24 +301,33 @@ def main():
             os.rmdir(root)
 
     # ---- check our own output ----
-    errors, warnings = [], []
-    found = {key: 0 for key in EXPECTED}
-    for p in LIB.rglob('module.md'):
-        parts = p.relative_to(LIB).parts
-        found[parts[1] if parts[0] == 'Modules' else parts[2].removeprefix('OffSec ')] += 1
-    if found != EXPECTED or counts != EXPECTED:
-        errors.append(f'module counts are {found}, expected {EXPECTED}')
+    errors, warnings = list(pairing), []
+    for lang in LANGS:
+        found = {key: 0 for key in EXPECTED}
+        for p in LIB.rglob(f'module.{lang}.md'):
+            parts = p.relative_to(LIB).parts
+            found[parts[1] if parts[0] == 'Modules' else parts[2].removeprefix('OffSec ')] += 1
+        if found != EXPECTED or counts != EXPECTED:
+            errors.append(f'{lang} module counts are {found}, expected {EXPECTED}')
+    if list(LIB.rglob('module.md')):
+        errors.append('old module.md files are still in library/')
 
-    for dest, source, ref in refs:
+    for lang, dest, source, ref in refs:
         rel = ref.split('#')[0].split('?')[0]
         candidates = [rel, unquote(rel)]
         if any((dest / c).is_file() for c in candidates):
             continue
-        where = f'{dest.relative_to(LIB)}: {ref}'
         if any((source / c).is_file() for c in candidates):
-            errors.append(f'picture not copied: {where}')
-        else:
-            warnings.append(f'picture also missing in the original: {where}')
+            errors.append(f'picture not copied ({lang}): {dest.relative_to(LIB)}: {ref}')
+
+    for lang in LANGS:
+        per_module = {}
+        for p in LIB.rglob(f'module.{lang}.md'):
+            for ref in sorted(broken_pictures(p.parent, p.read_text(encoding='utf-8'))):
+                per_module[p.parent.name] = per_module.get(p.parent.name, 0) + 1
+                warnings.append(f'broken picture address ({lang}): {p.parent.relative_to(LIB)}: {ref}')
+        if per_module != KNOWN_MISSING:
+            errors.append(f'{lang} broken picture addresses are {per_module}, expected {KNOWN_MISSING}')
 
     for p in LIB.rglob('*'):
         if p.is_symlink():
@@ -228,7 +346,7 @@ def main():
             errors.append(f'path "{p["title"]}" has the wrong number of modules')
 
     pictures = sum(1 for p in written if 'images' in p.relative_to(LIB).parts)
-    print(f'modules: {found} total={sum(found.values())}')
+    print(f'modules per language: {found} total={sum(found.values())}   sections: {sections}')
     print(f'picture links rewritten: {links}   relative picture links checked: {len(refs)}')
     print(f'picture files: {pictures}   learning paths: {len(built)}   '
           f'path entries: {sum(len(p["modules"]) for p in built)}')
@@ -236,9 +354,7 @@ def main():
         print(f'NOTE: the picture link total changed: {links} (was {EXPECTED_LINKS})')
     for w in warnings:
         print(f'WARNING: {w}')
-    for h in headings:
-        print(f'WARNING (headings): {h}')
-    print(f'warnings: {len(warnings)} missing pictures, {len(headings)} heading differences')
+    print(f'warnings: {len(warnings)} broken picture addresses, {len(pairing)} pairing errors')
     if errors:
         for e in errors[:40]:
             print(f'FAIL: {e}')
