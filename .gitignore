@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+*/node_modules/
+
+# env / secrets
+.env
+*.local
+
+# build output
+client/dist/
+server/dist/
+
+# logs
+*.log
+npm-debug.log*
+
+# runtime data (mongo volume is managed by docker, never committed)
+data/db/
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# local build data
+.build/
+library/
+.env
+__pycache__/
+resume

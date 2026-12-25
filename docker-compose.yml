@@ -1,0 +1,63 @@
+name: cyberstudy-bangla
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: cyberstudy-bangla-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-cyberstudy_bangla}
+    ports:
+      # Published on this PC only (MongoDB has no password).
+      - "127.0.0.1:${MONGO_PORT:-27018}:27017"
+    volumes:
+      - bangla_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ./server
+    container_name: cyberstudy-bangla-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/cyberstudy_bangla}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_change_me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me}
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
+      REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-7d}
+      MODULES_ROOT: ${MODULES_ROOT:-/data/modules}
+      CONTENT_ROOT: ${CONTENT_ROOT:-/data/content}
+      PATHS_FILE: /data/paths.json
+      CLIENT_ORIGIN: http://localhost:${CLIENT_PORT:-8090}
+    ports:
+      - "${API_PORT:-5050}:5000"
+    volumes:
+      # The library built by tools/build_library.py, mounted READ-ONLY (:ro).
+      - "${HOST_MODULES_DIR:-./library/Modules}:/data/modules:ro"
+      # Extra courses (also READ-ONLY).
+      - "${HOST_CONTENT_DIR:-./library/content}:/data/content:ro"
+      # Learning paths for the ingest.
+      - "./library/paths.json:/data/paths.json:ro"
+
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_API_BASE: ${VITE_API_BASE:-http://localhost:5050}
+    container_name: cyberstudy-bangla-client
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${CLIENT_PORT:-8090}:80"
+
+volumes:
+  bangla_mongo_data:
