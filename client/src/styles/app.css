@@ -426,6 +426,7 @@ a.module-row:hover { background: var(--panel-raised); border-color: var(--line-a
 .palette-input { display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--soft); }
 .palette-input input { border: 0; border-radius: 0; padding: 15px 0; background: transparent; font-size: .92rem; }
 .palette .results { max-height: 55vh; overflow: auto; padding: 6px; }
+.palette .results { overflow-wrap: anywhere; }
 .palette .res { padding: 9px 12px; border-radius: 7px; cursor: pointer; }
 .palette .res.active { background: var(--active-bg); }
 .palette .res .rtitle { font-weight: 600; font-size: .84rem; }
