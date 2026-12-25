@@ -638,3 +638,6 @@ span[lang="bn"] { letter-spacing: 0; }
 .palette .res, .palette .hint { animation: result-in .28s ease-out both; animation-delay: calc(var(--i, 0) * 30ms); }
 @keyframes palette-in { from { opacity: 0; transform: translateY(-14px) scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes result-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.palette-backdrop.closing { animation: backdrop-out .2s ease-in both; pointer-events: none; }
+.palette-backdrop.closing .palette { animation: palette-out .2s cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes palette-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-10px) scale(.96); } }

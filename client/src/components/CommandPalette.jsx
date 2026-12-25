@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
+// A little longer than the .2s closing animation in app.css, so it is never cut short.
+const FADE_MS = 300;
+
 export default function CommandPalette({ open, onClose }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
@@ -14,13 +17,28 @@ export default function CommandPalette({ open, onClose }) {
   const navigate = useNavigate();
   const { lang } = useLanguage();
 
-  useEffect(() => {
-    // Cleared on closing too, so old results never show while the box opens.
+  // The box stays on screen after `open` turns false, while it fades out.
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+
+  const clear = () => {
     setQ('');
     setResults([]);
     setSearched('');
     setActive(0);
-    if (open) setTimeout(() => inputRef.current?.focus(), 30);
+  };
+
+  useLayoutEffect(() => {
+    if (open) {
+      clear(); // also when reopened before the last fade finished
+      const focus = setTimeout(() => inputRef.current?.focus(), 30);
+      return () => clearTimeout(focus);
+    }
+    inputRef.current?.blur();
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Contents are cleared only once the box is gone, so it fades out as it was.
+    const gone = setTimeout(() => { setMounted(false); clear(); }, still ? 0 : FADE_MS);
+    return () => clearTimeout(gone);
   }, [open]);
 
   useEffect(() => {
@@ -61,9 +79,9 @@ export default function CommandPalette({ open, onClose }) {
       [{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }],
       { duration: 320, easing: 'cubic-bezier(.4, 0, .2, 1)' }
     );
-  }, [open, results, noMatches]);
+  }, [mounted, results, noMatches]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const go = (r) => {
     onClose();
@@ -78,7 +96,7 @@ export default function CommandPalette({ open, onClose }) {
   };
 
   return (
-    <div className="palette-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`palette-backdrop${open ? '' : ' closing'}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="palette">
         <div className="palette-input">
           <span className="icon magnify" aria-hidden="true" />
