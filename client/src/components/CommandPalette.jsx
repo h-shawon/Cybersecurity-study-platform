@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
@@ -7,17 +7,20 @@ export default function CommandPalette({ open, onClose }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
   const [active, setActive] = useState(0);
+  const [searched, setSearched] = useState(''); // the query `results` answers
+  const listRef = useRef(null);
+  const listHeight = useRef(null);
   const inputRef = useRef(null);
   const navigate = useNavigate();
   const { lang } = useLanguage();
 
   useEffect(() => {
-    if (open) {
-      setQ('');
-      setResults([]);
-      setActive(0);
-      setTimeout(() => inputRef.current?.focus(), 30);
-    }
+    // Cleared on closing too, so old results never show while the box opens.
+    setQ('');
+    setResults([]);
+    setSearched('');
+    setActive(0);
+    if (open) setTimeout(() => inputRef.current?.focus(), 30);
   }, [open]);
 
   useEffect(() => {
@@ -34,9 +37,31 @@ export default function CommandPalette({ open, onClose }) {
       } catch {
         setResults([]);
       }
+      setSearched(q.trim());
     }, 180);
     return () => clearTimeout(t);
   }, [q, open, lang]);
+
+  const noMatches = q.trim().length >= 2 && searched === q.trim() && results.length === 0;
+
+  // The list drops open (and closes up) smoothly when its contents change.
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) {
+      listHeight.current = null;
+      return;
+    }
+    const running = el.getAnimations();
+    const from = running.length ? el.offsetHeight : listHeight.current;
+    running.forEach((a) => a.cancel());
+    const to = el.offsetHeight;
+    listHeight.current = to;
+    if (from === null || from === to || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate(
+      [{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }],
+      { duration: 320, easing: 'cubic-bezier(.4, 0, .2, 1)' }
+    );
+  }, [open, results, noMatches]);
 
   if (!open) return null;
 
@@ -67,11 +92,12 @@ export default function CommandPalette({ open, onClose }) {
           />
           <kbd className="mono" style={{ fontSize: '.64rem' }}>Esc</kbd>
         </div>
-        <div className="results">
+        <div className="results" ref={listRef}>
           {results.map((r, i) => (
             <div
               key={`${r.slug}-${i}`}
               className={`res ${i === active ? 'active' : ''}`}
+              style={{ '--i': Math.min(i, 8) }}
               onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => { e.preventDefault(); go(r); }}
             >
@@ -87,7 +113,7 @@ export default function CommandPalette({ open, onClose }) {
               {r.snippet && <div className="rsnip" lang={r.snippetLang}>…{r.snippet}…</div>}
             </div>
           ))}
-          {q.trim().length >= 2 && results.length === 0 && (
+          {noMatches && (
             <div className="hint">No matches</div>
           )}
         </div>

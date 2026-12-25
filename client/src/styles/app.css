@@ -631,3 +631,10 @@ span[lang="bn"] { letter-spacing: 0; }
 /* ---------- Language switch: cross-fade from one language to the other ---------- */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: ease-in-out; }
+
+/* ---------- Search box: pops up, then its results drop in ---------- */
+.palette-backdrop { animation: backdrop-in .22s ease-out both; }
+.palette { animation: palette-in .3s cubic-bezier(.2, .9, .3, 1.15) both; transform-origin: top center; }
+.palette .res, .palette .hint { animation: result-in .28s ease-out both; animation-delay: calc(var(--i, 0) * 30ms); }
+@keyframes palette-in { from { opacity: 0; transform: translateY(-14px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes result-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
