@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { pathLogo, categoryKey, moduleNumber } from '../lib/visuals.js';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 function statusOf(m, locked) {
   if (locked) return <span className="tag lock">🔒 Locked</span>;
@@ -13,6 +14,7 @@ function statusOf(m, locked) {
 
 export default function PathView() {
   const { slug } = useParams();
+  const { lang } = useLanguage();
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -111,7 +113,7 @@ export default function PathView() {
                 {m.title}
                 <small>
                   <span>{m.sectionCount} sections</span>
-                  <span>{(m.wordCount / 1000).toFixed(1)}k words</span>
+                  <span>{((m.wordCount?.[lang] || 0) / 1000).toFixed(1)}k words</span>
                 </small>
               </span>
               <span className={`status-tag${m.completed ? ' read' : ''}`}>{statusOf(m, locked)}</span>

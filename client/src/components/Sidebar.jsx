@@ -12,7 +12,7 @@ function loadSet(key) {
 
 // Left navigation, styled after the original library: main links, then collapsible
 // "Module categories" and "Learning paths" groups. Paths expand to their module list.
-export default function Sidebar({ open }) {
+export default function Sidebar({ open, onSignOut }) {
   const location = useLocation();
   const [paths, setPaths] = useState([]);
   const [expanded, setExpanded] = useState(() => loadSet(EXPANDED_KEY));
@@ -79,6 +79,9 @@ export default function Sidebar({ open }) {
       <nav className="nav-main" aria-label="Main">
         <NavLink to="/" end className="nav-link"><span className="icon squares" aria-hidden="true" /> Overview</NavLink>
         <NavLink to="/settings" className="nav-link"><span className="nav-glyph" aria-hidden="true">⚙</span> Settings</NavLink>
+        <button type="button" className="nav-link signout-side" onClick={onSignOut}>
+          <span className="nav-glyph" aria-hidden="true">⎋</span> Sign out
+        </button>
       </nav>
 
       {groups.map(([key, label, items]) => items.length > 0 && (

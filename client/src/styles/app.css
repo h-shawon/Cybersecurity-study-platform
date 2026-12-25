@@ -571,11 +571,11 @@ dialog.confirm-dialog::backdrop { background: #050a12d0; backdrop-filter: blur(3
 
 /* ---------- Bangla text ----------
    Negative letter spacing can break joined Bangla letters. */
-.section-title h2, .toc, .toc a, .toc summary,
-.markdown :is(h1, h2, h3, h4, h5, h6),
-.path-card h3, .category-grid .path-card h3 { letter-spacing: 0; }
-.markdown { line-height: 1.85; }
-.markdown :is(h1, h2, h3, h4, h5, h6), .section-title h2 { line-height: 1.4; }
+[lang="bn"] .section-title h2, .toc[lang="bn"], .toc[lang="bn"] a,
+[lang="bn"] .markdown :is(h1, h2, h3, h4, h5, h6),
+span[lang="bn"] { letter-spacing: 0; }
+[lang="bn"] .markdown { line-height: 1.85; }
+[lang="bn"] .markdown :is(h1, h2, h3, h4, h5, h6), [lang="bn"] .section-title h2 { line-height: 1.4; }
 
 /* ---------- HTML inside lessons ---------- */
 .markdown .card { margin: 0 0 1.12em; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-raised); overflow: hidden; }
@@ -598,4 +598,25 @@ dialog.confirm-dialog::backdrop { background: #050a12d0; backdrop-filter: blur(3
   .search .label { display: none; }
   .section-title { flex-direction: column; align-items: flex-start; gap: 6px; }
   .markdown pre { padding-top: 40px; }
+}
+
+/* ---------- Language switch ---------- */
+.lang-switch { flex: none; gap: 2px; padding: 3px; }
+.lang-switch button { flex: none; padding: 4px 9px; white-space: nowrap; }
+.user-chip { min-width: 0; }
+.auth-top { position: absolute; top: 14px; right: 14px; z-index: 1; }
+.lang-tag { margin-left: 8px; font-size: .62rem; vertical-align: middle; }
+.import-source { display: grid; gap: 8px; margin-top: 12px; font-size: .82rem; }
+.import-report { margin: 10px 0 0; font-size: .82rem; }
+.signout-side { display: none; }
+@media (max-width: 560px) {
+  .signout-top { display: none; }
+  .nav-main button.signout-side { display: flex; justify-content: flex-start; width: 100%; border: 0; background: transparent; }
+  .topbar { padding: 0 8px; gap: 6px; }
+  .top-actions { gap: 4px; }
+  .lang-switch button { padding: 4px 6px; font-size: .7rem; }
+  .topbar .icon-button { width: 32px; height: 34px; }
+  .topbar .search { width: 34px; }
+  .brand { font-size: .84rem; }
+  .reader-title-actions { flex-wrap: wrap; }
 }

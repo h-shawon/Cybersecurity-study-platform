@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext.jsx';
 import CommandPalette from './CommandPalette.jsx';
 import ImageViewer from './ImageViewer.jsx';
 import Sidebar from './Sidebar.jsx';
+import LangSwitch from './LangSwitch.jsx';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -48,7 +49,7 @@ export default function Layout() {
 
         <Link to="/" className="brand" aria-label="CyberStudy home">
           <img className="brand-logo" src="/brand-logo.png" alt="" />
-          <span>CyberStudy<small>Bangla library</small></span>
+          <span>CyberStudy<small>English · <span lang="bn">বাংলা</span></small></span>
         </Link>
 
         <button type="button" className="search" onClick={() => setPaletteOpen(true)} aria-label="Search module content">
@@ -59,15 +60,16 @@ export default function Layout() {
 
         <div className="top-actions">
           <span className="user-chip" title={user?.email}><span className="dot" aria-hidden="true" />{user?.displayName}</span>
+          <LangSwitch />
           <button type="button" className="icon-button" title="Toggle theme" aria-label="Toggle theme" onClick={toggleTheme}>
             {theme === 'dark' ? '☀' : '☾'}
           </button>
-          <button type="button" className="small" onClick={doLogout}>Sign out</button>
+          <button type="button" className="small signout-top" onClick={doLogout}>Sign out</button>
         </div>
       </header>
 
       <div className="shell">
-        <Sidebar open={menuOpen} />
+        <Sidebar open={menuOpen} onSignOut={doLogout} />
         <main id="content" className="content">
           <Outlet />
         </main>

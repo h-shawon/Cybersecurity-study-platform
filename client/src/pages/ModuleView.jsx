@@ -5,11 +5,18 @@ import Markdown from '../components/Markdown.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { moduleNumber } from '../lib/visuals.js';
 import { smoothScrollTo } from '../lib/scroll.js';
+import LangSwitch from '../components/LangSwitch.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
+
+// The section a URL anchor means: its own anchor first, then an old alias.
+const findAnchor = (sections, a) =>
+  (sections.find((s) => s.anchor === a) || sections.find((s) => (s.aliases || []).includes(a)))?.anchor;
 
 export default function ModuleView() {
   const { slug, anchor: routeAnchor } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { lang } = useLanguage();
 
   const [data, setData] = useState(null);
   const [done, setDone] = useState(new Set());
@@ -58,19 +65,18 @@ export default function ModuleView() {
     if (!sections.length) return;
     const valid = sections.some((s) => s.anchor === routeAnchor);
     if (!valid) {
-      const hashAnchor = location.hash.replace('#', '');
-      const resume = sections.some((s) => s.anchor === hashAnchor)
-        ? hashAnchor
-        : (sections.some((s) => s.anchor === data.progress.lastSectionAnchor)
-          ? data.progress.lastSectionAnchor
-          : sections[0].anchor);
+      const resume =
+        findAnchor(sections, routeAnchor) ||
+        findAnchor(sections, location.hash.replace('#', '')) ||
+        findAnchor(sections, data.progress.lastSectionAnchor) ||
+        sections[0].anchor;
       navigate(`/module/${slug}/section/${resume}`, { replace: true });
     }
   }, [data, routeAnchor, slug, location.hash, navigate]);
 
   // Save reading position + scroll to top whenever the active section changes.
   useEffect(() => {
-    if (!data || !routeAnchor) return;
+    if (!data || !data.module.sections.some((s) => s.anchor === routeAnchor)) return;
     // Normally we are already at the top (goTo glides there first); this covers
     // other arrivals such as the browser back button.
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'auto' });
@@ -197,6 +203,7 @@ export default function ModuleView() {
               </div>
             </div>
             <div className="reader-title-actions">
+              <LangSwitch />
               {hasProgress && (
                 <button type="button" className="reset-btn" onClick={() => setConfirmReset(true)} title="Reset your progress in this module">
                   ↺ Reset module
@@ -209,12 +216,12 @@ export default function ModuleView() {
           </header>
 
           {/* Keyed by section so the enter animation replays on every section switch. */}
-          <div className={`reader-body ${leaving ? 'section-leaving' : 'section-enter'}`} key={section.anchor} lang="bn">
+          <div className={`reader-body ${leaving ? 'section-leaving' : 'section-enter'}`} key={section.anchor} lang={lang}>
             <div className="section-title">
-              <h2>{section.title}</h2>
+              <h2>{section.title[lang]}</h2>
               <span className="count">Section {idx + 1} / {sections.length}</span>
             </div>
-            <Markdown text={section.markdown} mediaPath={module.mediaPath} />
+            <Markdown text={section.markdown[lang]} mediaPath={module.mediaPath} />
           </div>
 
           <nav className="reader-actions" aria-label="Section navigation">
@@ -267,8 +274,8 @@ export default function ModuleView() {
           </details>
         </section>
 
-        <details className="toc" open={tocOpen}>
-          <summary>Sections · {doneCount}/{sections.length}</summary>
+        <details className="toc" open={tocOpen} lang={lang}>
+          <summary lang="en">Sections · {doneCount}/{sections.length}</summary>
           <div className="progress toc-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: `${pct}%` }} />
           </div>
@@ -281,7 +288,7 @@ export default function ModuleView() {
               onClick={(e) => { e.preventDefault(); goTo(s.anchor); }}
             >
               <span className="toc-num">{String(i + 1).padStart(2, '0')}</span>
-              <span>{s.title}</span>
+              <span>{s.title[lang]}</span>
               {done.has(s.anchor) && <span className="toc-check" aria-label="complete">✓</span>}
             </a>
           ))}

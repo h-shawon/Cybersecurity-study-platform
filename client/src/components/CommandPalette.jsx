@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function CommandPalette({ open, onClose }) {
   const [q, setQ] = useState('');
@@ -8,6 +9,7 @@ export default function CommandPalette({ open, onClose }) {
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
   const navigate = useNavigate();
+  const { lang } = useLanguage();
 
   useEffect(() => {
     if (open) {
@@ -26,7 +28,7 @@ export default function CommandPalette({ open, onClose }) {
         return;
       }
       try {
-        const { results: r } = await api.get(`/search?q=${encodeURIComponent(q.trim())}`);
+        const { results: r } = await api.get(`/search?q=${encodeURIComponent(q.trim())}&lang=${lang}`);
         setResults(r);
         setActive(0);
       } catch {
@@ -34,7 +36,7 @@ export default function CommandPalette({ open, onClose }) {
       }
     }, 180);
     return () => clearTimeout(t);
-  }, [q, open]);
+  }, [q, open, lang]);
 
   if (!open) return null;
 
@@ -73,8 +75,16 @@ export default function CommandPalette({ open, onClose }) {
               onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => { e.preventDefault(); go(r); }}
             >
-              <div className="rtitle">{r.title}{r.sectionTitle ? ` · ${r.sectionTitle}` : ''}</div>
-              {r.snippet && <div className="rsnip">…{r.snippet}…</div>}
+              <div className="rtitle">
+                {r.title}
+                {r.sectionTitle && <> · <span lang={lang}>{r.sectionTitle[lang]}</span></>}
+                {r.snippet && (
+                  <span className="tag lang-tag" lang={r.snippetLang} title={r.snippetLang === 'bn' ? 'Snippet in Bangla' : 'Snippet in English'}>
+                    {r.snippetLang === 'bn' ? 'বাং' : 'EN'}
+                  </span>
+                )}
+              </div>
+              {r.snippet && <div className="rsnip" lang={r.snippetLang}>…{r.snippet}…</div>}
             </div>
           ))}
           {q.trim().length >= 2 && results.length === 0 && (

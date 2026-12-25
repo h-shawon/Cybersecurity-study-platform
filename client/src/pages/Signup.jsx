@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import LangSwitch from '../components/LangSwitch.jsx';
 
 export default function Signup() {
   const { signup, user } = useAuth();
@@ -29,10 +30,11 @@ export default function Signup() {
 
   return (
     <div className="auth-wrap">
+      <header className="auth-top"><LangSwitch /></header>
       <div className="auth-card">
         <div className="brand">
           <img className="brand-logo" src="/brand-logo.png" alt="" />
-          <span>CyberStudy<small>Bangla library</small></span>
+          <span>CyberStudy<small>English · <span lang="bn">বাংলা</span></small></span>
         </div>
         <span className="category">HTB Academy</span>
         <h1>Create account</h1>
