@@ -621,3 +621,11 @@ span[lang="bn"] { letter-spacing: 0; }
   .brand { font-size: .84rem; }
   .reader-title-actions { flex-wrap: wrap; }
 }
+
+/* ---------- Text over pictures ---------- */
+[data-theme="light"] .hero-continue { max-width: 330px; }
+@media (max-width: 860px) {
+  [data-theme="light"] .hero-art { opacity: .14; }
+  [data-theme="light"] .hero-continue { max-width: none; }
+}
+@media (max-width: 360px) { .path-head-logo { display: none; } }

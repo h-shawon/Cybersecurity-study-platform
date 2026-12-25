@@ -76,12 +76,19 @@ not in this folder.
 - The whole database:
 
 ```bash
-docker compose exec -T mongo mongodump --db cyberstudy_bilingual --archive > backup.archive
-docker compose exec -T mongo mongorestore --archive --drop < backup.archive
+docker exec cyberstudy-bilingual-mongo mongodump --db cyberstudy_bilingual --archive > ~/cyberstudy-backup-$(date +%F-%H%M).archive
+docker exec -i cyberstudy-bilingual-mongo mongorestore --archive --drop < ~/BACKUP-FILE.archive
 ```
 
-Restoring with `--drop` replaces the current data. The backup file holds every
-account, so keep it private.
+The first command makes a backup in your home folder. The second restores one:
+put its file name in place of `BACKUP-FILE`.
+
+Restoring replaces the current data, so **any progress made after the backup is
+lost**. The database also holds the lesson text: after restoring a backup older
+than the last lesson update, run the re-import command again
+(`docker compose exec api npm run ingest:all`, see
+[Update when an English or Bangla file changes](#update-when-an-english-or-bangla-file-changes)).
+The backup file holds every account, so keep it private.
 
 ## Move to another PC
 
