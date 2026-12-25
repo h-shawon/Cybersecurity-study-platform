@@ -14,7 +14,7 @@ const USERNAME_RULE =
 async function startSession(res, user, status = 200) {
   const accessToken = signAccessToken(user);
   const { token: refreshToken } = await issueRefreshToken(user);
-  res.cookie('bangla_refreshToken', refreshToken, refreshCookieOptions);
+  res.cookie('bilingual_refreshToken', refreshToken, refreshCookieOptions);
   return res.status(status).json({ user: user.toSafeJSON(), accessToken });
 }
 
@@ -61,7 +61,7 @@ export async function login(req, res) {
 }
 
 export async function refresh(req, res) {
-  const token = req.cookies?.bangla_refreshToken;
+  const token = req.cookies?.bilingual_refreshToken;
   if (!token) return res.status(401).json({ error: 'no refresh token' });
   try {
     const userId = await rotateRefreshToken(token);
@@ -69,18 +69,18 @@ export async function refresh(req, res) {
     if (!user) return res.status(401).json({ error: 'user no longer exists' });
     const accessToken = signAccessToken(user);
     const { token: newRefresh } = await issueRefreshToken(user);
-    res.cookie('bangla_refreshToken', newRefresh, refreshCookieOptions);
+    res.cookie('bilingual_refreshToken', newRefresh, refreshCookieOptions);
     return res.json({ user: user.toSafeJSON(), accessToken });
   } catch {
-    res.clearCookie('bangla_refreshToken', { path: refreshCookieOptions.path });
+    res.clearCookie('bilingual_refreshToken', { path: refreshCookieOptions.path });
     return res.status(401).json({ error: 'refresh token invalid or expired' });
   }
 }
 
 export async function logout(req, res) {
-  const token = req.cookies?.bangla_refreshToken;
+  const token = req.cookies?.bilingual_refreshToken;
   if (token) await revokeRefreshToken(token);
-  res.clearCookie('bangla_refreshToken', { path: refreshCookieOptions.path });
+  res.clearCookie('bilingual_refreshToken', { path: refreshCookieOptions.path });
   return res.json({ ok: true });
 }
 
@@ -93,7 +93,8 @@ export async function me(req, res) {
 export async function updatePreferences(req, res) {
   const user = await User.findById(req.user.id);
   if (!user) return res.status(404).json({ error: 'user not found' });
-  const { theme, readingWidth, fontScale, dailyGoalSections } = req.body || {};
+  const { theme, readingWidth, fontScale, dailyGoalSections, contentLang } = req.body || {};
+  if (['en', 'bn'].includes(contentLang)) user.preferences.contentLang = contentLang;
   if (theme && ['dark', 'light'].includes(theme)) user.preferences.theme = theme;
   if (readingWidth && ['narrow', 'normal', 'wide'].includes(readingWidth)) {
     user.preferences.readingWidth = readingWidth;

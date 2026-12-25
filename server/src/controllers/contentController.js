@@ -43,7 +43,7 @@ export async function getPath(req, res) {
   if (!path) return res.status(404).json({ error: 'path not found' });
 
   const modules = await ModuleModel.find({ path: path._id })
-    .select('-sections.markdown')
+    .select('-sections')
     .sort({ order: 1 })
     .lean();
 
@@ -130,10 +130,31 @@ export async function getModule(req, res) {
   });
 }
 
+const LANGS = ['en', 'bn'];
+
+// The first section of `m` whose text in `lang` holds the needle.
+function findSnippet(m, lang, needle) {
+  for (const s of m.sections || []) {
+    const text = s.markdown?.[lang] || '';
+    const pos = text.toLowerCase().indexOf(needle);
+    if (pos !== -1) {
+      return {
+        snippet: text.slice(Math.max(0, pos - 60), pos + 120).replace(/\s+/g, ' ').trim(),
+        snippetLang: lang,
+        sectionAnchor: s.anchor,
+        sectionTitle: s.title,
+      };
+    }
+  }
+  return null;
+}
+
 export async function search(req, res) {
   // The module text is NFC; Bangla keyboards type য়, ড় and ঢ় as one character.
   const q = (req.query.q || '').toString().normalize('NFC').trim();
   if (q.length < 2) return res.json({ results: [] });
+  const current = LANGS.includes(req.query.lang) ? req.query.lang : 'bn';
+  const order = [current, ...LANGS.filter((l) => l !== current)];
 
   const fields = { title: 1, slug: 1, baseSlug: 1, sections: 1, course: 1 };
   let docs = await ModuleModel.find(
@@ -147,10 +168,8 @@ export async function search(req, res) {
   // The text index only matches whole words, so fall back to a substring search.
   if (!docs.length) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    docs = await ModuleModel.find(
-      { $or: [{ title: rx }, { 'sections.title': rx }, { 'sections.markdown': rx }] },
-      fields
-    )
+    const where = ['title', ...LANGS.flatMap((l) => [`sections.title.${l}`, `sections.markdown.${l}`])];
+    docs = await ModuleModel.find({ $or: where.map((f) => ({ [f]: rx })) }, fields)
       .limit(60)
       .lean();
   }
@@ -168,20 +187,13 @@ export async function search(req, res) {
 
   const needle = q.toLowerCase();
   const results = deduped.map((m) => {
-    let snippet = '';
-    let sectionAnchor = '';
-    let sectionTitle = '';
-    for (const s of m.sections || []) {
-      const pos = s.markdown.toLowerCase().indexOf(needle);
-      if (pos !== -1) {
-        const start = Math.max(0, pos - 60);
-        snippet = s.markdown.slice(start, pos + 120).replace(/\s+/g, ' ').trim();
-        sectionAnchor = s.anchor;
-        sectionTitle = s.title;
-        break;
-      }
-    }
-    return { slug: m.slug, title: m.title, course: m.course, snippet, sectionAnchor, sectionTitle };
+    const hit = findSnippet(m, order[0], needle) || findSnippet(m, order[1], needle);
+    return {
+      slug: m.slug,
+      title: m.title,
+      course: m.course,
+      ...(hit || { snippet: '', snippetLang: current, sectionAnchor: '', sectionTitle: null }),
+    };
   });
   res.json({ results });
 }

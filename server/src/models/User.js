@@ -19,6 +19,7 @@ const userSchema = new mongoose.Schema(
       theme: { type: String, enum: ['dark', 'light'], default: 'dark' },
       readingWidth: { type: String, enum: ['narrow', 'normal', 'wide'], default: 'normal' },
       fontScale: { type: Number, default: 1, min: 0.8, max: 1.4 },
+      contentLang: { type: String, enum: ['en', 'bn'], default: 'bn' }, // lesson language
     },
     dailyGoalSections: { type: Number, default: 5, min: 1, max: 100 },
   },

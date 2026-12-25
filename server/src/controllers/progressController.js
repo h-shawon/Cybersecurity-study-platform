@@ -3,6 +3,15 @@ import Progress from '../models/Progress.js';
 import ActivityLog from '../models/ActivityLog.js';
 import LearningPath from '../models/LearningPath.js';
 import { getOrCreateProgress, getOrCreateShared } from '../utils/progressScope.js';
+import {
+  OSEP_BASE_SLUG,
+  resolveAnchor,
+  detectSource,
+  translateEntry,
+  mergeNotes,
+  mergeDay,
+  dayTotal,
+} from '../utils/importRules.js';
 
 function todayUTC() {
   return new Date().toISOString().slice(0, 10);
@@ -25,13 +34,13 @@ function recompute(p, moduleDoc) {
 }
 
 export async function toggleSection(req, res) {
-  const { anchor, done } = req.body || {};
-  if (!anchor) return res.status(400).json({ error: 'anchor is required' });
+  const { anchor: requested, done } = req.body || {};
+  if (!requested) return res.status(400).json({ error: 'anchor is required' });
 
   const moduleDoc = await ModuleModel.findOne({ slug: req.params.slug });
   if (!moduleDoc) return res.status(404).json({ error: 'module not found' });
-  const valid = moduleDoc.sections.some((s) => s.anchor === anchor);
-  if (!valid) return res.status(400).json({ error: 'unknown section anchor' });
+  const anchor = resolveAnchor(moduleDoc.sections, requested);
+  if (!anchor) return res.status(400).json({ error: 'unknown section anchor' });
 
   const p = await getOrCreateProgress(req.user.id, moduleDoc);
   const had = p.sectionsCompleted.includes(anchor);
@@ -67,9 +76,10 @@ export async function toggleSection(req, res) {
 }
 
 export async function setPosition(req, res) {
-  const { anchor, scrollPct } = req.body || {};
+  const { anchor: requested, scrollPct } = req.body || {};
   const moduleDoc = await ModuleModel.findOne({ slug: req.params.slug });
   if (!moduleDoc) return res.status(404).json({ error: 'module not found' });
+  const anchor = resolveAnchor(moduleDoc.sections, requested);
   const p = await getOrCreateProgress(req.user.id, moduleDoc);
   if (anchor) p.lastSectionAnchor = anchor;
   if (typeof scrollPct === 'number') p.scrollPct = Math.min(100, Math.max(0, scrollPct));
@@ -136,9 +146,8 @@ export async function dashboard(req, res) {
   const cont = continueCandidates[0];
 
   const activity = await ActivityLog.find({ user: userId }).sort({ date: 1 }).lean();
-  const streak = computeStreak(activity.map((a) => a.date));
-  const todaySections =
-    activity.find((a) => a.date === todayUTC())?.sections || 0;
+  const streak = computeStreak(activity.filter((a) => dayTotal(a) > 0).map((a) => a.date));
+  const todaySections = dayTotal(activity.find((a) => a.date === todayUTC()));
 
   const bookmarks = shared
     .filter((p) => p.bookmarked && p.module)
@@ -165,7 +174,7 @@ export async function dashboard(req, res) {
         }
       : null,
     bookmarks,
-    heatmap: activity.map((a) => ({ date: a.date, sections: a.sections })),
+    heatmap: activity.map((a) => ({ date: a.date, sections: dayTotal(a) })),
   });
 }
 
@@ -178,7 +187,8 @@ export async function exportProgress(req, res) {
   const activity = await ActivityLog.find({ user: userId }).lean();
 
   res.json({
-    version: 1,
+    version: 2,
+    site: 'bilingual',
     exportedAt: new Date().toISOString(),
     progress: progress
       .filter((p) => p.module)
@@ -192,8 +202,28 @@ export async function exportProgress(req, res) {
         note: p.note,
         lastSectionAnchor: p.lastSectionAnchor,
       })),
-    activity: activity.map((a) => ({ date: a.date, sections: a.sections })),
+    activity: activity.map((a) => ({
+      date: a.date,
+      sections: a.sections || 0,
+      imported: { en: a.imported?.en || 0, bn: a.imported?.bn || 0 },
+    })),
   });
+}
+
+// Add one translated entry to the shared record. Writes nothing when it is already there.
+async function applyEntry(userId, item) {
+  const p = await getOrCreateShared(userId, item.module);
+  const added = item.sectionsCompleted.filter((a) => !p.sectionsCompleted.includes(a));
+  if (added.length) {
+    p.sectionsCompleted.push(...added);
+    recompute(p, item.module);
+  }
+  if (item.bookmarked && !p.bookmarked) p.bookmarked = true;
+  if (item.lastSectionAnchor && !p.lastSectionAnchor) p.lastSectionAnchor = item.lastSectionAnchor;
+  const { note, tooLong } = mergeNotes(p.note, item.note);
+  if (note !== p.note) p.note = note;
+  if (p.isModified()) await p.save();
+  return tooLong;
 }
 
 export async function importProgress(req, res) {
@@ -201,29 +231,38 @@ export async function importProgress(req, res) {
   if (!Array.isArray(data.progress)) {
     return res.status(400).json({ error: 'invalid import payload: progress[] required' });
   }
-  let applied = 0;
+
+  // Look everything up first: nothing is written until the source site is known.
+  const fields = 'slug baseSlug path title sectionCount sections.anchor sections.aliases';
+  const pairs = [];
   for (const entry of data.progress) {
-    const moduleDoc = await ModuleModel.findOne({ slug: entry.moduleSlug });
-    if (!moduleDoc) continue;
-    const p = await getOrCreateShared(req.user.id, moduleDoc);
-    // Merge: union of completed sections.
-    const union = new Set([...(p.sectionsCompleted || []), ...(entry.sectionsCompleted || [])]);
-    p.sectionsCompleted = [...union];
-    p.bookmarked = p.bookmarked || !!entry.bookmarked;
-    if (entry.note && !p.note) p.note = entry.note;
-    recompute(p, moduleDoc);
-    await p.save();
-    applied += 1;
+    if (typeof entry?.moduleSlug !== 'string') continue;
+    const module = await ModuleModel.findOne({ slug: entry.moduleSlug }).select(fields);
+    if (module) pairs.push({ entry, module });
   }
-  for (const a of data.activity || []) {
-    if (!a.date) continue;
-    await ActivityLog.findOneAndUpdate(
-      { user: req.user.id, date: a.date },
-      { $max: { sections: a.sections || 0 } },
-      { upsert: true, setDefaultsOnInsert: true }
-    );
+  const osep =
+    (await ModuleModel.findOne({ slug: `offensive--${OSEP_BASE_SLUG}` }).select(fields)) ||
+    (await ModuleModel.findOne({ baseSlug: OSEP_BASE_SLUG }).select(fields));
+
+  let source = detectSource(data, pairs, osep);
+  if (!source && ['en', 'bn'].includes(data.source)) source = data.source;
+  if (!source) {
+    return res.status(409).json({ error: 'which site is this file from?', needsSource: true });
   }
-  res.json({ ok: true, applied });
+
+  const longNotes = new Set();
+  for (const { entry, module } of pairs) {
+    const item = translateEntry(entry, module, osep, source);
+    if (await applyEntry(req.user.id, item)) longNotes.add(item.module.title);
+  }
+
+  for (const day of Array.isArray(data.activity) ? data.activity : []) {
+    if (typeof day?.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day.date)) continue;
+    const key = { user: req.user.id, date: day.date };
+    const change = mergeDay(await ActivityLog.findOne(key).lean(), day, source);
+    if (change) await ActivityLog.findOneAndUpdate(key, { $set: change }, { upsert: true, setDefaultsOnInsert: true });
+  }
+  res.json({ ok: true, applied: pairs.length, source, notesNotMerged: [...longNotes] });
 }
 
 // Fields that make up learning progress (notes and bookmarks are kept).

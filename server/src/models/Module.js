@@ -1,12 +1,20 @@
 import mongoose from 'mongoose';
 
+// One value per lesson language. Never name a field `language`: MongoDB's text
+// index reads it as its own setting.
+const bilingual = (type, fallback) => ({
+  en: { type, default: fallback },
+  bn: { type, default: fallback },
+});
+
 const sectionSchema = new mongoose.Schema(
   {
     idx: { type: Number, required: true },
-    anchor: { type: String, required: true }, // stable slug used for progress + deep links
-    title: { type: String, required: true },
-    markdown: { type: String, required: true },
-    wordCount: { type: Number, default: 0 },
+    anchor: { type: String, required: true }, // English slug: used for progress + deep links
+    aliases: { type: [String], default: [] }, // the Bangla site's anchor, for imports + old links
+    title: bilingual(String, ''),
+    markdown: bilingual(String, ''),
+    wordCount: bilingual(Number, 0),
   },
   { _id: false }
 );
@@ -20,7 +28,7 @@ const moduleSchema = new mongoose.Schema(
     path: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningPath', required: true, index: true },
     order: { type: Number, default: 0 },
     mediaPath: { type: String, default: '' }, // relative dir from MODULES_ROOT, for serving images
-    wordCount: { type: Number, default: 0 },
+    wordCount: bilingual(Number, 0),
     sectionCount: { type: Number, default: 0 },
     sections: { type: [sectionSchema], default: [] },
   },
@@ -28,6 +36,12 @@ const moduleSchema = new mongoose.Schema(
 );
 
 // Full-text search across title + content.
-moduleSchema.index({ title: 'text', 'sections.title': 'text', 'sections.markdown': 'text' });
+moduleSchema.index({
+  title: 'text',
+  'sections.title.en': 'text',
+  'sections.title.bn': 'text',
+  'sections.markdown.en': 'text',
+  'sections.markdown.bn': 'text',
+});
 
 export default mongoose.model('Module', moduleSchema);

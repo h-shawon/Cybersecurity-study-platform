@@ -14,10 +14,29 @@ const BASE_SLUG_OVERRIDES = {
   'OffSec OSEP/17 - Windows Lateral Movement': 'windows-lateral-movement-osep',
 };
 
-async function findMarkdown(dir) {
-  const entries = await fs.readdir(dir, { withFileTypes: true });
-  const md = entries.find((e) => e.isFile() && e.name.toLowerCase().endsWith('.md'));
-  return md ? path.join(dir, md.name) : null;
+async function readText(folderPath, lang) {
+  const file = path.join(folderPath, `module.${lang}.md`);
+  try {
+    return await fs.readFile(file, 'utf8');
+  } catch (err) {
+    throw new Error(`cannot read ${file}: ${err.message}`);
+  }
+}
+
+/** Pair the two languages' sections by position (tools/build_library.py checks the pairing). */
+function pairSections(folderPath, en, bn) {
+  if (en.length !== bn.length) {
+    throw new Error(`${folderPath}: ${en.length} English sections but ${bn.length} Bangla sections`);
+  }
+  return en.map((e, i) => ({
+    idx: i,
+    anchor: e.anchor,
+    // Kept even when equal to `anchor`: an import then knows the anchor proves nothing.
+    aliases: [bn[i].anchor],
+    title: { en: e.title, bn: bn[i].title },
+    markdown: { en: e.markdown, bn: bn[i].markdown },
+    wordCount: { en: e.wordCount, bn: bn[i].wordCount },
+  }));
 }
 
 async function readModuleMeta(dir) {
@@ -45,15 +64,13 @@ export async function folderModules({ root, dir, mediaPrefix = '' }) {
 async function readModule(slug, { root, dir, mediaPrefix = '' }) {
   const folderPath = path.join(root, dir);
   const folderName = path.basename(dir);
-  const mdPath = await findMarkdown(folderPath);
-  if (!mdPath) throw new Error(`no .md file in ${folderPath}`);
-
-  const raw = await fs.readFile(mdPath, 'utf8');
+  const raw = { en: await readText(folderPath, 'en'), bn: await readText(folderPath, 'bn') };
   const numbered = folderName.match(NUMBERED);
   const meta = await readModuleMeta(folderPath);
   const title = meta.title || (numbered ? numbered[2].trim() : folderName);
-  const sections = splitSections(raw);
-  const wordCount = sections.reduce((n, s) => n + s.wordCount, 0) || countWords(raw);
+  const sections = pairSections(folderPath, splitSections(raw.en), splitSections(raw.bn));
+  const total = (lang) => sections.reduce((n, s) => n + s.wordCount[lang], 0) || countWords(raw[lang]);
+  const wordCount = { en: total('en'), bn: total('bn') };
   const override = BASE_SLUG_OVERRIDES[`${path.basename(path.dirname(dir))}/${folderName}`];
   const baseSlug = override || slugify(title);
 
@@ -61,7 +78,7 @@ async function readModule(slug, { root, dir, mediaPrefix = '' }) {
     slug: `${slug}--${baseSlug}`, // composite: unique per (path, module)
     baseSlug,
     title,
-    course: extractCourseId(raw),
+    course: extractCourseId(raw.bn) || extractCourseId(raw.en),
     mediaPath: path.posix.join(...(mediaPrefix ? [mediaPrefix] : []), ...dir.split(path.sep)),
     wordCount,
     sectionCount: sections.length,
@@ -97,16 +114,17 @@ export async function ingestPath({ title, kind, sourceDir, entries }) {
   );
 
   let order = 0;
-  let totalWords = 0;
+  const totalWords = { en: 0, bn: 0 };
   for (const mod of modules) {
     order += 1;
-    totalWords += mod.wordCount;
+    totalWords.en += mod.wordCount.en;
+    totalWords.bn += mod.wordCount.bn;
     await ModuleModel.findOneAndUpdate(
       { slug: mod.slug },
       { ...mod, path: pathDoc._id, order },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    console.log(`[ingest] ${String(order).padStart(2, '0')} ${mod.title} — ${mod.sectionCount} sections, ${mod.wordCount} words`);
+    console.log(`[ingest] ${String(order).padStart(2, '0')} ${mod.title} — ${mod.sectionCount} sections, ${mod.wordCount.en} + ${mod.wordCount.bn} words`);
   }
 
   // Remove modules that belong to this path but are no longer on disk.
@@ -116,6 +134,6 @@ export async function ingestPath({ title, kind, sourceDir, entries }) {
   pathDoc.totalWordCount = totalWords;
   await pathDoc.save();
 
-  console.log(`[ingest] path "${title}" => ${modules.length} modules, ${totalWords} words`);
+  console.log(`[ingest] path "${title}" => ${modules.length} modules, ${totalWords.en} + ${totalWords.bn} words`);
   return pathDoc;
 }

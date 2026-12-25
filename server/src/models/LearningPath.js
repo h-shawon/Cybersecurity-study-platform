@@ -8,7 +8,7 @@ const learningPathSchema = new mongoose.Schema(
     description: { type: String, default: '' },
     order: { type: Number, default: 0 },
     moduleCount: { type: Number, default: 0 },
-    totalWordCount: { type: Number, default: 0 },
+    totalWordCount: { en: { type: Number, default: 0 }, bn: { type: Number, default: 0 } },
     sourceDir: { type: String, default: '' }, // relative to MODULES_ROOT
   },
   { timestamps: true }
