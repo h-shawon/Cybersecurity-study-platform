@@ -252,7 +252,7 @@ export async function importProgress(req, res) {
 
   const longNotes = new Set();
   for (const { entry, module } of pairs) {
-    const item = translateEntry(entry, module, osep, source);
+    const item = translateEntry(entry, module, osep, source, data.version);
     if (await applyEntry(req.user.id, item)) longNotes.add(item.module.title);
   }
 

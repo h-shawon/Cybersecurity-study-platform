@@ -51,16 +51,70 @@ export function detectSource(data, pairs, osep) {
   return proof.size === 1 ? [...proof][0] : null;
 }
 
-/** The module an entry applies to, with its anchors turned into real ones. */
-export function translateEntry(entry, own, osep, source) {
+// Four modules were split differently on the old sites, so one old section held
+// several lessons. `marks`: old mark -> sections (from 0) it covers. `both`: the
+// section between them, done only when both marks are present. `gone`: old
+// anchors that no longer exist -> where "last read" goes instead.
+const BOTH_SITES = ['en', 'bn'];
+const SPLIT_MODULES = {
+  'web-service-and-api-attacks': {
+    sites: BOTH_SITES,
+    marks: {
+      'web-services-description-language-wsdl': [1, 6],
+      'the-following-lines-are-desirable-for-ipv6-capable-hosts': [8, 11],
+    },
+    both: 7,
+    gone: { 'the-following-lines-are-desirable-for-ipv6-capable-hosts': 7 },
+  },
+  'using-the-metasploit-framework': {
+    sites: BOTH_SITES,
+    marks: { 'introduction-to-msfconsole': [2, 10], 'puts-e-message': [12, 14] },
+    both: 11,
+    gone: { 'puts-e-message': 11 },
+  },
+  'attacking-corporate-wi-fi-networks': {
+    sites: ['en'],
+    marks: { 'lateral-movement': [14, 17] },
+    gone: {},
+  },
+  'pivoting-tunneling-and-port-forwarding': {
+    sites: ['en'],
+    marks: { 'dns-tunneling-with-dnscat2': [11, 11], 'socks4-127-0-0-1-9050-2': [13, 17] },
+    both: 12,
+    gone: { 'socks4-127-0-0-1-9050-2': 12 },
+  },
+};
+
+/**
+ * The module an entry applies to, with its anchors turned into real ones.
+ * `version` is the export's; the split-module table is only for version 1.
+ */
+export function translateEntry(entry, own, osep, source, version) {
   const module = source === 'en' && belongsToOsep(entry, own, osep) ? osep : own;
   const first = source === 'bn' ? 'alias' : 'anchor';
   const map = (a) => resolveAnchor(module.sections, a, first);
   const done = Array.isArray(entry.sectionsCompleted) ? entry.sectionsCompleted : [];
+  const completed = done.map(map);
+  let last = map(entry.lastSectionAnchor);
+
+  const split = version === 1 ? SPLIT_MODULES[module.baseSlug] : undefined;
+  if (split?.sites.includes(source)) {
+    // Some old anchors no longer exist, so compare before unknown ones are dropped.
+    const old = new Set(done.map((a) => map(a) || a));
+    const at = (i) => module.sections[i]?.anchor;
+    const rows = Object.entries(split.marks);
+    for (const [mark, [from, to]] of rows) {
+      if (old.has(mark)) for (let i = from; i <= to; i += 1) completed.push(at(i));
+    }
+    if (split.both !== undefined && rows.every(([mark]) => old.has(mark))) completed.push(at(split.both));
+    const moved = split.gone[entry.lastSectionAnchor];
+    if (moved !== undefined) last = at(moved);
+  }
+
   return {
     module,
-    sectionsCompleted: [...new Set(done.map(map).filter(Boolean))],
-    lastSectionAnchor: map(entry.lastSectionAnchor) || '',
+    sectionsCompleted: [...new Set(completed.filter(Boolean))],
+    lastSectionAnchor: last || '',
     bookmarked: !!entry.bookmarked,
     note: typeof entry.note === 'string' ? entry.note : '',
   };

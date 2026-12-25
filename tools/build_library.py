@@ -52,6 +52,31 @@ FENCE_FIXES = {
     ),
 }
 
+# Two modules have wrong code fences in both languages. Each repair changes one
+# fence line and is applied to module.en.md and module.bn.md. The lines around it
+# are code, so they are the same in both.
+def _drop_fence(before, *after):
+    return [before, '```', *after], [before, *after]
+
+
+_TIP = 'Metasploit tip: Use sessions -1 to interact with the last opened session'
+BOTH_FIXES = {
+    ('Offensive', 'Web Service & API Attacks'): [
+        _drop_fence('\t  </wsdl:definitions>', '* `Data Types`'),
+        _drop_fence('\t  </wsdl:types>', '* `Messages`'),
+        _drop_fence('\t  </wsdl:message>', '* `Operation`'),
+        _drop_fence('\t  </wsdl:portType>', '* `Binding`'),
+        _drop_fence('\t\t  </wsdl:service>'),
+    ],
+    # The banner has a line starting with three backticks, so this block uses ~~~.
+    ('Offensive', 'Using the Metasploit Framework'): [
+        (['```shell', 'msfconsole'], ['~~~shell', 'msfconsole']),
+        ([_TIP, '', 'msf6 > ', '```'], [_TIP, '', 'msf6 > ', '~~~']),
+    ],
+}
+REPAIRED_SECTIONS = {'Web Service & API Attacks': 12, 'Using the Metasploit Framework': 15}
+FENCE_LINE = re.compile(r'(```|~~~)[A-Za-z]*')
+
 # The only section whose Bangla anchor may equal the English anchor of another
 # section: (group, module, Bangla section, anchor, English section).
 ANCHOR_EXCEPTIONS = {('General', 'Introduction to PowerShell', 6, 'introduction-to-powershell', 0)}
@@ -199,11 +224,25 @@ def broken_pictures(folder, text):
     return broken
 
 
-def fix_fence(text, key):
-    before, after = ('\n'.join([''] + lines + ['']) for lines in FENCE_FIXES[key])
+def fix_fence(text, name, fix):
+    before, after = ('\n'.join([''] + lines + ['']) for lines in fix)
     if text.count(before) != 1:
-        fail(f'fence fix for "{key[1]}": the expected lines were found {text.count(before)} times')
+        fail(f'fence fix for "{name}": the expected lines were found {text.count(before)} times')
     return text.replace(before, after)
+
+
+def repair_both(text, key, lang):
+    """Apply BOTH_FIXES and check that only fence lines changed."""
+    fixed = text
+    for fix in BOTH_FIXES[key]:
+        fixed = fix_fence(fixed, key[1], fix)
+    keep = lambda t: [line for line in t.split('\n') if not FENCE_LINE.fullmatch(line)]
+    if keep(fixed) != keep(text):
+        fail(f'fence repair for "{key[1]}" ({lang}) changed more than fence lines')
+    found, expected = len(split_sections(fixed)), REPAIRED_SECTIONS[key[1]]
+    if found != expected:
+        fail(f'"{key[1]}" ({lang}) has {found} sections after repair, expected {expected}')
+    return fixed
 
 
 def main():
@@ -250,8 +289,12 @@ def main():
         english_bytes = english.read_bytes()
         english_text = english_bytes.decode('utf-8')
         if (group, source.name) in FENCE_FIXES:
-            english_text = fix_fence(english_text, (group, source.name))
+            english_text = fix_fence(english_text, source.name, FENCE_FIXES[(group, source.name)])
             english_bytes = english_text.encode('utf-8')
+        if (group, source.name) in BOTH_FIXES:
+            english_text = repair_both(english_text, (group, source.name), 'en')
+            english_bytes = english_text.encode('utf-8')
+            text = repair_both(text, (group, source.name), 'bn')
         put_bytes(dest / 'module.en.md', english_bytes)
         put_bytes(dest / 'module.bn.md', text.encode('utf-8'))
         copy_images(source, dest)

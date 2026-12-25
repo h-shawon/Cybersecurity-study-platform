@@ -15,7 +15,8 @@ export function stripMarker(raw) {
 }
 
 export function countWords(text) {
-  const t = text.replace(/```[\s\S]*?```/g, ' ').replace(/[#>*`_\-|]/g, ' ');
+  // Code blocks do not count. A fence is only a fence at the start of a line.
+  const t = text.replace(/^(`{3,}|~{3,})[\s\S]*?^\1/gm, ' ').replace(/[#>*`_\-|]/g, ' ');
   const words = t.split(/\s+/).filter(Boolean);
   return words.length;
 }
