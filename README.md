@@ -1,19 +1,18 @@
-# CyberStudy বাংলা
+# CyberStudy (English + বাংলা)
 
-The Bangla edition of CyberStudy: a self-hosted study site for the Bangla course
-modules, with progress, notes, bookmarks and search. It is standalone (its own
+A self-hosted study site with every lesson in English and Bangla, with progress,
+notes, bookmarks and search. Switch language with **EN / বাংলা**; you stay on the
+same paragraph. Menus and buttons are in English. It is standalone (its own
 containers, database, ports and copy of every picture) and can run next to the
-English site.
+English and Bangla sites.
 
 | | |
 |---|---|
-| Web app | http://localhost:8090 |
-| API health check | http://localhost:5050/api/health |
-| MongoDB | `127.0.0.1:27018`, database `cyberstudy_bangla` |
+| Web app | http://localhost:8100 |
+| API health check | http://localhost:5070/api/health |
+| MongoDB | `127.0.0.1:27019`, database `cyberstudy_bilingual` |
 | Content | 393 modules (359 HTB Academy, 11 OffSec OSAI, 23 OffSec OSEP) |
 | Collections | 27 learning paths and 4 categories |
-
-Menus and buttons are in English; lesson text is in Bangla.
 
 ## Start and stop
 
@@ -28,55 +27,114 @@ docker compose down            # stop; progress is kept
 
 `docker compose down -v` also **deletes the database** (all accounts and progress).
 
-On the first start the API imports the whole library. `.env` holds the ports and
-the two sign-in secrets; if it is missing, copy `.env.example` to `.env` and set
-each secret to the output of `openssl rand -hex 32`.
+On the first start the API imports the whole library. The site is ready when the
+log says `listening on :5000`.
+
+## Settings and ports
+
+`.env` holds the ports and the two sign-in secrets. If it is missing, copy
+`.env.example` to `.env` and set each secret to the output of
+`openssl rand -hex 32`.
+
+| Setting | Default |
+|---|---|
+| `CLIENT_PORT` (web app) | 8100 |
+| `API_PORT` | 5070 |
+| `MONGO_PORT` (this PC only) | 27019 |
+
+If you change `API_PORT`, change `VITE_API_BASE` to match, then run
+`docker compose up --build -d`. Do not use port 5060: browsers block it.
+
+## Bring progress over from the English and Bangla sites
+
+1. On the old site, sign in and use **Settings → Export progress**.
+2. On this site, sign in (or create an account) and use
+   **Settings → Import progress** with that file.
+3. Do the same for the other old site.
+
+The import brings over finished sections, completed modules, bookmarks, notes,
+reading positions and daily activity. It adds to what you already have:
+
+- A section finished on either site is finished here.
+- Two different notes for one module are both kept.
+- Activity from the same day on both sites adds up.
+- Importing the same file again changes nothing.
+- Modules that the old sites divided into different sections are matched
+  automatically.
+
+If a file does not show which site it came from, the page asks you. Nothing is
+imported until you answer.
 
 ## Back up and restore
 
-Progress lives in the Docker volume `cyberstudy-bangla_bangla_mongo_data`, not
-in this folder.
+Progress lives in the Docker volume `cyberstudy-bilingual_bilingual_mongo_data`,
+not in this folder.
 
-- One account: **Settings → Export**, and **Settings → Import** to restore.
+- One account: **Settings → Export progress**, and **Import progress** to
+  restore. If you reset a whole learning path, the separate progress inside that
+  path is not in the export; use a database backup to keep it.
 - The whole database:
 
 ```bash
-docker compose exec -T mongo mongodump --db cyberstudy_bangla --archive > backup.archive
+docker compose exec -T mongo mongodump --db cyberstudy_bilingual --archive > backup.archive
 docker compose exec -T mongo mongorestore --archive --drop < backup.archive
 ```
 
-Restore with `--drop` replaces the current data.
+Restoring with `--drop` replaces the current data. The backup file holds every
+account, so keep it private.
 
 ## Move to another PC
 
 1. Export your progress or make a database backup (above).
-2. Copy this whole folder, including `library/` (about 2.1 GB, not in git),
-   `.env` and `.git`. `node_modules` folders can be left out.
+2. Copy this whole folder, including `library/` (about 2.2 GB, not in git),
+   `.env` and `.git`. The `node_modules`, `client/dist` and `.build` folders can
+   be left out.
 3. Install Docker, then run `docker compose up --build -d` in the folder.
    The first build needs internet; after that the site works offline.
 4. Import your progress or restore the backup.
 
-## Update a Bangla file
+## Update when an English or Bangla file changes
 
-Rebuild `library/` from the two source folders, then re-import. Progress is kept.
+The update reads two source folders: the original English app (English text and
+all pictures) and the Bangla modules (Bangla text). They are needed only for
+updating, not for running the site. The script only reads them.
+
+1. Rebuild `library/`:
 
 ```bash
 python3 -I tools/build_library.py "../Cybersecurity-study-platform" "../Bangla Modules"
+```
+
+2. Only if it ends with `all checks passed`, re-import. The site must be running:
+
+```bash
 docker compose exec api npm run ingest:all
 ```
 
-The script only reads the two source folders: the original app (pictures) and the
-Bangla modules (text). They are needed only for this update, not to run the site.
-The script checks its own output and stops with an error if a check fails. If the
-number of picture links changes, it prints the new total.
+3. Reload the page. A replaced picture with the same name may need a reload
+   without the browser cache.
 
-Progress is stored per section heading, so renaming a level-1 heading resets the
-mark for that one section.
+If the script stops with `FAIL` or `ERROR`, do not run step 2. `library/` may
+already be partly updated, so fix the cause and run step 1 again.
 
-## Known problems
+What to keep the same when you edit a lesson:
 
-Eight picture references are broken in the English originals too, and are left
-as they are:
+- **Sections** are the level-1 (`#`) headings. Both languages need the same
+  number, in the same order.
+- **Bangla headings** must start with the English title.
+- **Renaming an English level-1 heading** removes the finished mark from that one
+  section. **Renaming a module folder** loses that module's progress.
+- **Code fence repairs.** The script repairs broken code fences in four modules
+  (the source files are left alone). If you fix one of them at the source, the
+  script stops and names it; remove that entry from `FENCE_FIXES` or
+  `BOTH_FIXES` in `tools/build_library.py`.
+- **Adding or removing a module** changes the expected counts (`EXPECTED` in the
+  script).
+
+## Known gaps in the source material
+
+- Eight picture references are broken in the English originals too, and are left
+  as they are:
 
 | Module | Broken references |
 |---|---|
@@ -84,9 +142,8 @@ as they are:
 | Game Reversing & Modding | 2 |
 | Shells & Payloads | 1 |
 
-Two modules have a different number of level-1 headings (sections) from English;
-the Bangla files are correct: Attacking Corporate Wi-Fi Networks (18, English 15)
-and Pivoting, Tunneling, and Port Forwarding (18, English 20).
+- "Malicious Excel Macro Analysis" (section 12, counting from 0, of Malicious
+  Document Analysis) is only a heading; the next section holds its text.
 
 ## Layout
 
@@ -101,7 +158,7 @@ library/             Modules/, content/, paths.json (built, not in git)
 ## Security
 
 For personal use on your own PC or a trusted network. Sign-in needs only a
-username, and ports 8090 and 5050 are reachable from your network, so do not
+username, and ports 8100 and 5070 are reachable from your network, so do not
 expose them to the internet. `.env` contains secrets and is not in git.
 
 ## Licensing
