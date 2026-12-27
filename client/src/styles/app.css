@@ -433,10 +433,20 @@ a.module-row:hover { background: var(--panel-raised); border-color: var(--line-a
 .palette .hint { padding: 14px; color: var(--soft); font-size: .78rem; }
 
 /* ---------- Image viewer ---------- */
-dialog.imgview { padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; max-width: min(95vw, 1500px); max-height: 93vh; color: var(--text); }
+dialog.imgview { padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; max-width: min(95vw, 1500px); max-height: 93vh; overflow: hidden; color: var(--text); }
 dialog.imgview::backdrop { background: #050a12dd; }
-dialog.imgview .x { display: flex; margin: 0 0 8px auto; }
-dialog.imgview img { display: block; max-width: 100%; max-height: calc(90vh - 65px); object-fit: contain; }
+dialog.imgview .pic-box { overflow: auto; overscroll-behavior: contain; max-width: calc(min(95vw, 1500px) - 30px); max-height: calc(93vh - 30px); }
+dialog.imgview button.pic, dialog.imgview button.pic:hover:not(:disabled) { display: block; width: max-content; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; }
+dialog.imgview button.pic.zoomed { cursor: zoom-out; }
+dialog.imgview img { display: block; max-width: calc(min(95vw, 1500px) - 30px); max-height: calc(93vh - 30px); }
+dialog.imgview .pic.zoomed img { max-width: none; max-height: none; }
+dialog.imgview[open] { animation: viewer-in .26s ease-out both; }
+dialog.imgview[open]::backdrop { animation: backdrop-in .26s ease-out both; }
+dialog.imgview.closing { animation: viewer-out .2s ease-in both; pointer-events: none; }
+dialog.imgview.closing::backdrop { animation: backdrop-out .2s ease-in both; }
+@keyframes viewer-in { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes viewer-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { dialog.imgview::backdrop { animation: none !important; } }
 
 /* ---------- Auth ---------- */
 .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--hero-bg); position: relative; overflow: hidden; }
