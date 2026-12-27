@@ -140,14 +140,12 @@ What to keep the same when you edit a lesson:
 
 ## Known gaps in the source material
 
-- Eight picture references are broken in the English originals too, and are left
+- Two picture references are broken in the English originals too, and are left
   as they are:
 
 | Module | Broken references |
 |---|---|
-| Wi-Fi Penetration Testing Tools and Techniques | 5 |
 | Game Reversing & Modding | 2 |
-| Shells & Payloads | 1 |
 
 - "Malicious Excel Macro Analysis" (section 12, counting from 0, of Malicious
   Document Analysis) is only a heading; the next section holds its text.
