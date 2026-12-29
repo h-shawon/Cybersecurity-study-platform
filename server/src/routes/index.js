@@ -5,6 +5,7 @@ import { requireAuth, asyncHandler } from '../middleware/auth.js';
 import * as auth from '../controllers/authController.js';
 import * as content from '../controllers/contentController.js';
 import * as progress from '../controllers/progressController.js';
+import * as tts from '../controllers/ttsController.js';
 
 const router = Router();
 
@@ -40,5 +41,9 @@ router.post('/modules/:slug/reset', requireAuth, asyncHandler(progress.resetModu
 router.post('/paths/:slug/reset', requireAuth, asyncHandler(progress.resetPath));
 router.get('/me/export', requireAuth, asyncHandler(progress.exportProgress));
 router.post('/me/import', requireAuth, asyncHandler(progress.importProgress));
+
+// ---- Read aloud ----
+router.get('/tts/voices', requireAuth, tts.voices);
+router.post('/tts', requireAuth, asyncHandler(tts.speech));
 
 export default router;

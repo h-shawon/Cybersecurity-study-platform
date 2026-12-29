@@ -37,6 +37,9 @@ services:
       CONTENT_ROOT: ${CONTENT_ROOT:-/data/content}
       PATHS_FILE: /data/paths.json
       CLIENT_ORIGIN: http://localhost:${CLIENT_PORT:-8100}
+      TTS_EN_URL: http://tts-en:8880
+      TTS_CACHE_DIR: /data/tts
+      TTS_CACHE_MB: ${TTS_CACHE_MB:-5120}
     ports:
       - "${API_PORT:-5070}:5000"
     volumes:
@@ -46,6 +49,21 @@ services:
       - "${HOST_CONTENT_DIR:-./library/content}:/data/content:ro"
       # Learning paths for the ingest.
       - "./library/paths.json:/data/paths.json:ro"
+      # Saved speech for the Listen button (can be made again).
+      - tts_cache:/data/tts
+    networks: [default, voice]
+
+  # English voice for the Listen button. No ports: only the API can reach it.
+  tts-en:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.11.0@sha256:e4a6c05b7d751236a71c00d14d9345e27e0dcae599d28de557dd6a80d4c5cd49
+    container_name: cyberstudy-bilingual-tts-en
+    restart: unless-stopped
+    environment:
+      DOWNLOAD_MODEL: "false"   # the model is already in the image
+      HF_HUB_OFFLINE: "1"
+      NORMALIZE_AUDIO: "true"   # even loudness; without it Fenrir and Puck are too loud and distort
+      API_LOG_LEVEL: WARNING    # keeps lesson text out of the logs
+    networks: [voice]
 
   client:
     build:
@@ -59,5 +77,10 @@ services:
     ports:
       - "${CLIENT_PORT:-8100}:80"
 
+networks:
+  voice:
+    internal: true              # no internet, not reachable from outside Docker
+
 volumes:
   bilingual_mongo_data:
+  tts_cache:

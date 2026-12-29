@@ -3,6 +3,7 @@ import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import Markdown from '../components/Markdown.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import ListenPlayer from '../components/ListenPlayer.jsx';
 import { moduleNumber } from '../lib/visuals.js';
 import { smoothScrollTo } from '../lib/scroll.js';
 import LangSwitch from '../components/LangSwitch.jsx';
@@ -219,7 +220,11 @@ export default function ModuleView() {
           <div className={`reader-body ${leaving ? 'section-leaving' : 'section-enter'}`} key={section.anchor} lang={lang}>
             <div className="section-title">
               <h2>{section.title[lang]}</h2>
-              <span className="count">Section {idx + 1} / {sections.length}</span>
+              <div className="section-tools">
+                <span className="count">Section {idx + 1} / {sections.length}</span>
+                {/* A new key stops the player: other section, language, module or a reset. */}
+                <ListenPlayer key={`${slug}:${section.anchor}:${lang}:${reloadKey}`} lang={lang} leaving={leaving} />
+              </div>
             </div>
             <Markdown text={section.markdown[lang]} mediaPath={module.mediaPath} />
           </div>

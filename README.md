@@ -2,7 +2,8 @@
 
 A self-hosted study site with every lesson in English and Bangla, with progress,
 notes, bookmarks and search. Switch language with **EN / বাংলা**; you stay on the
-same paragraph. Menus and buttons are in English. It is standalone (its own
+same paragraph. Menus and buttons are in English. English lessons have a
+**Listen** button that reads the section aloud. It is standalone (its own
 containers, database, ports and copy of every picture) and can run next to the
 English and Bangla sites.
 
@@ -28,7 +29,8 @@ docker compose down            # stop; progress is kept
 `docker compose down -v` also **deletes the database** (all accounts and progress).
 
 On the first start the API imports the whole library. The site is ready when the
-log says `listening on :5000`.
+log says `listening on :5000`. The first start also needs internet to download
+the voice image (about 1.5 GB, several GB unpacked).
 
 ## Settings and ports
 
@@ -41,9 +43,34 @@ log says `listening on :5000`.
 | `CLIENT_PORT` (web app) | 8100 |
 | `API_PORT` | 5070 |
 | `MONGO_PORT` (this PC only) | 27019 |
+| `TTS_CACHE_MB` (disk space for saved speech) | 5120 |
 
 If you change `API_PORT`, change `VITE_API_BASE` to match, then run
 `docker compose up --build -d`. Do not use port 5060: browsers block it.
+
+## Listen (read aloud)
+
+Press **Listen** next to a section title. Click a paragraph to start from it. The
+button is in English lessons only.
+
+The voice runs on this PC in its own container, `tts-en`. That container has no
+internet access and no open port, so no lesson text leaves the PC. It uses about
+1.1 GB of memory.
+
+Sound is made while you wait. On a PC without a graphics card this is only a
+little faster than normal speed: expect about half a minute before a new section
+starts, and pauses at faster speeds. Sound you have heard before is saved and
+starts at once. When the saved sound passes `TTS_CACHE_MB`, the files not played
+for the longest time are deleted. It is kept in the volume
+`cyberstudy-bilingual_tts_cache` and needs no backup, because it can be made
+again.
+
+- **A word is said badly:** add it to `server/src/tts/pronounce.en.json` as
+  `"written": "how to say it"`. Upper and lower case matter. Then run
+  `docker compose up --build -d api`.
+- **Turn the voice off:** `docker compose stop tts-en`. Lessons work as before and
+  saved sound still plays; new sound shows a message. `docker compose up -d`
+  starts it again.
 
 ## Bring progress over from the English and Bangla sites
 
@@ -146,7 +173,7 @@ What to keep the same when you edit a lesson:
 ## Layout
 
 ```
-docker-compose.yml   the three containers (mongo, api, client)
+docker-compose.yml   the four containers (mongo, api, client, tts-en)
 client/              React app, served by nginx
 server/              Express API and library import
 tools/               build_library.py
@@ -164,4 +191,5 @@ expose them to the internet. `.env` contains secrets and is not in git.
 The course material is third-party courseware (Hack The Box Academy, OffSec) for
 personal study. This project grants no rights to it. Fonts (Inter, Space Grotesk,
 Noto Sans Bengali) are under the SIL Open Font License; see
-`client/src/assets/fonts/`.
+`client/src/assets/fonts/`. The voice model Kokoro-82M and its server
+Kokoro-FastAPI are under the Apache License 2.0.

@@ -18,6 +18,11 @@ const env = {
   // Learning paths as lists of category modules (written by tools/build_library.py).
   pathsFile: process.env.PATHS_FILE || '/data/paths.json',
 
+  // Listen button (read aloud).
+  ttsEnUrl: process.env.TTS_EN_URL || '',
+  ttsCacheDir: process.env.TTS_CACHE_DIR || '/data/tts',
+  ttsCacheMb: Number(process.env.TTS_CACHE_MB) || 5120,
+
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:8100',
 };
 
