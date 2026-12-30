@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
@@ -35,7 +35,7 @@ function CodeBlock({ children }) {
   );
 }
 
-function Markdown({ text, mediaPath = '' }) {
+export default function Markdown({ text, mediaPath = '' }) {
   const openImage = (src) =>
     window.dispatchEvent(new CustomEvent('cyber-image', { detail: src }));
 
@@ -94,7 +94,3 @@ function Markdown({ text, mediaPath = '' }) {
     </div>
   );
 }
-
-// Memoised: the page around the lesson changes often (notes, messages) and the
-// Listen highlight must stay on the same elements.
-export default memo(Markdown);
